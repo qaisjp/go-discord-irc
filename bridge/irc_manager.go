@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mozillazg/go-unidecode"
 	"github.com/pkg/errors"
@@ -378,6 +379,15 @@ func (m *IRCManager) generateNickname(discord DiscordUser) string {
 	return newNick
 }
 
+// preventHighlight breaks IRC nick matches after the first complete rune.
+func preventHighlight(username string) string {
+	if username == "" {
+		return ""
+	}
+	_, size := utf8.DecodeRuneInString(username)
+	return username[:size] + "\u200B" + username[size:]
+}
+
 // SendMessage sends a broken down Discord Message to a particular IRC channel.
 func (m *IRCManager) SendMessage(channel string, msg *DiscordMessage) {
 	if m.ircIgnoredDiscord(msg.Author.ID) {
@@ -392,11 +402,11 @@ func (m *IRCManager) SendMessage(channel string, msg *DiscordMessage) {
 
 	// Person is appearing offline (or the bridge is running in Simple Mode)
 	if !ok {
-		length := len(msg.Author.Username)
+		username := preventHighlight(msg.Author.Username)
 		for _, line := range strings.Split(content, "\n") {
 			m.bridge.ircListener.Privmsg(channel, fmt.Sprintf(
 				"<%s#%s> %s",
-				msg.Author.Username[:1]+"\u200B"+msg.Author.Username[1:length],
+				username,
 				msg.Author.Discriminator,
 				line,
 			))
